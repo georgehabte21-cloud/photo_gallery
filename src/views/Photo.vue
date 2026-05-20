@@ -1,49 +1,24 @@
 <script setup>
+import { useGalleryStore } from "../stores/Gallery";
 import Gallery from "../components/Gallery.vue";
 import Modal from "../components/Modal.vue";
-import { onMounted, ref, onUnmounted, computed } from "vue";
-const showmodal = ref(false);
-const currentindex = ref(0);
-const search = ref("");
-const images = ref([
-  { id: 1, image: "image1.jpg", isfavorites: false },
-  { id: 2, image: "image2.jpg", isfavorites: false },
-  { id: 3, image: "image3.jpg", isfavorites: false },
-  { id: 4, image: "image4.jpg", isfavorites: false },
-  { id: 5, image: "image6.jpg", isfavorites: false },
-  { id: 6, image: "image6.jpg", isfavorites: false },
-  { id: 7, image: "image7.jpg", isfavorites: false },
-]);
-function nextphoto() {
-  if (currentindex.value < images.value.length - 1) {
-    currentindex.value++;
-  } else {
-    currentindex.value = 0;
-  }
-}
-function previmage() {
-  if (currentindex.value > 0) {
-    currentindex.value--;
-  } else {
-    currentindex.value = images.value.length - 1;
-  }
-}
-function openmodal(index) {
-  currentindex.value = index;
-  showmodal.value = true;
-}
+import { onMounted, onUnmounted } from "vue";
+const store = useGalleryStore();
+onMounted(() => {
+  store.load();
+});
 function handleKeydown(event) {
-  if (!showmodal.value) return;
+  if (!store.showmodal) return;
   if (event.key === "ArrowRight") {
-    nextphoto();
+    store.nextphoto();
   }
 
   if (event.key === "ArrowLeft") {
-    previmage();
+    store.previmage();
   }
 
   if (event.key === "Escape") {
-    showmodal.value = false;
+    store.showmodal = false;
   }
 }
 onMounted(() => {
@@ -52,9 +27,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener("keydown", handleKeydown);
 });
-function deleteimage(index) {
-  images.value.splice(index, 1);
-}
+
 function handleUpload(event) {
   const file = event.target.files[0];
   if (!file) {
@@ -62,24 +35,15 @@ function handleUpload(event) {
   }
   const reader = new FileReader();
   reader.onload = () => {
-    images.value.push({
+    store.images.push({
       image: reader.result,
       isfavorites: false,
+      id: Date.now(),
     });
+    store.save();
   };
   reader.readAsDataURL(file);
 }
-function togglefavorites(index) {
-  images.value[index].isfavorites = !images.value[index].isfavorites;
-}
-const favorites = computed(() => {
-  return images.value.filter((img) => img.isfavorites).length;
-});
-const Searchimage = computed(() => {
-  return images.value.filter((img) =>
-    img.image.toLowerCase().includes(search.value.toLowerCase()),
-  );
-});
 </script>
 <template>
   <div class="min-h-screen bg-gray-400">
@@ -101,7 +65,7 @@ const Searchimage = computed(() => {
       <input
         type="search"
         placeholder="Search..."
-        v-model="search"
+        v-model="store.search"
         class="ml-2 py-1 px-2 rounded-lg"
       />
     </div>
@@ -109,22 +73,22 @@ const Searchimage = computed(() => {
       class="my-2 py-2 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 m-2"
     >
       <Gallery
-        v-for="(img, index) in Searchimage"
+        v-for="(img, index) in store.Searchimage"
         :key="img.id"
         :image="img"
         :index="index"
-        @imgo="openmodal($event)"
-        @delete="deleteimage"
-        @favor="togglefavorites"
+        @imgo="store.openmodal($event)"
+        @delete="store.deleteimage"
+        @favor="store.togglefavorites"
       />
     </div>
     <Modal
-      :images="Searchimage"
-      :currentindex="currentindex"
-      :show="showmodal"
-      @next="nextphoto"
-      @prev="previmage"
-      @close="showmodal = false"
+      :images="store.images"
+      :currentindex="store.currentindex"
+      :show="store.showmodal"
+      @next="store.nextphoto"
+      @prev="store.previmage"
+      @close="store.showmodal = false"
     />
     <!-- <div
       v-if="showmodal"
